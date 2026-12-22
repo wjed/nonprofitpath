@@ -5,7 +5,7 @@
     python3 build.py --one FILE      also writes the whole site as one HTML file you can double-click
     python3 build.py --preview DIR   also writes a one-page version that uses the asset files beside it
 """
-import base64, html, json, math, os, re, shutil, sys, urllib.parse
+import base64, hashlib, html, json, math, os, re, shutil, sys, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC, OUT = os.path.join(HERE, 'src'), HERE          # GitHub Pages serves the top of the repo
@@ -262,6 +262,17 @@ def full_page(meta, body):
         page = page.replace('<script src="assets/site.js">', resets(lambda s: s + '/') + '\n<script src="assets/site.js">')
     return page.replace('{{root}}', root)
 
+STAMPS = {}
+
+def stamp(page):
+    """Adds a short fingerprint to each file's address, so a browser that has been here before never pairs a new page with an old style, script or picture."""
+    def mark(m):
+        if m[2] not in STAMPS:
+            with open(os.path.join(OUT, 'assets', m[2]), 'rb') as fh:
+                STAMPS[m[2]] = hashlib.sha1(fh.read()).hexdigest()[:8]
+        return f'{m[1]}assets/{m[2]}?v={STAMPS[m[2]]}"'
+    return re.sub(r'((?:src|href|content)="[^"]*?)assets/([^"?#]+)"', mark, page)
+
 KEEP = {'.git', '.gitignore', 'CNAME', 'README.md', 'build.py', 'content', 'src', 'tools'}      # the build never touches these
 
 def clear():
@@ -284,7 +295,7 @@ def build():
     write(os.path.join(OUT, 'assets', 'icon.svg'), LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
     for meta, body in pages:
         path = meta['url'].strip('/')
-        page = full_page(meta, body)
+        page = stamp(full_page(meta, body))
         if path == '404.html':      # shown at any address, so it works out where the site starts
             page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script>if(location.protocol!="file:")document.write(\'<base href="\'+(/github\\.io$/.test(location.hostname)?"/"+location.pathname.split("/")[1]+"/":"/")+\'">\')</script>')
         write(os.path.join(OUT, path if path.endswith('.html') else os.path.join(path, 'index.html')), page)
