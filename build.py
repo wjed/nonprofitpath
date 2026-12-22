@@ -327,7 +327,7 @@ def one_page(pages, extra_head=''):
             continue
         views += f'<div data-view="{urls[meta["url"]]}" data-nav="{meta.get("nav", "")}"{" data-end=no" if meta.get("end") == "no" else ""}{" hidden" if i else ""}>\n{connect(body.strip())}\n</div>\n'
     page = read('layout.html').replace('{{site.wordpress}}', SITE['wordpress']).replace('{{site.tagline}}', SITE['tagline']).replace('{{root}}', '')
-    parts = {'title': f'{SITE["name"]} redesign', 'description': pages[0][0]['description'], 'head': extra_head, 'symbols': symbols(), 'strip': STRIP, 'logo': LOGO, 'content': views, 'end': read('closing.html')}
+    parts = {'title': f'{SITE["name"]} redesign', 'description': next(m['description'] for m, _ in pages if m['url'] == '/'), 'head': extra_head, 'symbols': symbols(), 'strip': STRIP, 'logo': LOGO, 'content': views, 'end': read('closing.html')}
     for k, v in parts.items():
         page = page.replace('{{%s}}' % k, v)
     page = re.sub(r'href="(/(?!/|assets/)[^"]*)"', link, page)
