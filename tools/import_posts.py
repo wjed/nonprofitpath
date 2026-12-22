@@ -25,7 +25,7 @@ VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'met
 MOVED = {'contact-form/': 'book/', 'work-with-me/': 'individuals/', 'organizations1/': 'organizations/'}
 
 bare = lambda s: re.sub(r'[\s\u00a0]+', ' ', s).strip()
-same = lambda s: re.sub(r'[^a-z0-9]+', '', s.lower())
+same = lambda s: re.sub(r'[^a-z0-9]+', '', s.lower().replace('&', 'and'))
 
 # ------------------------------------------------------------------ a very small document tree
 
@@ -116,11 +116,14 @@ def tidy(source, title, legal, site):
     for _ in range(2):                                         # the title is already at the top of the page
         if out and isinstance(out[0], Node) and len(out[0].text()) < 110 and same(out[0].text()).startswith(same(title)[:12]):
             out.pop(0)
-    for i, p in enumerate(out):                                # a short line that is all bold is really a heading
+    for i, p in enumerate(out):                                # a short line that is all bold, or Typed Like This:, is really a heading
         if not isinstance(p, Node) or p.tag != 'p' or len(bare(p.text())) >= 90:
             continue
         line, kids = bare(p.text()), p.elements()
-        only = len(kids) == 1 and bare(kids[0].text()) == line and (kids[0].tag == 'strong' or any(n.tag == 'strong' for n in kids[0].walk()))
+        bold = len(kids) == 1 and bare(kids[0].text()) == line and (kids[0].tag == 'strong' or any(n.tag == 'strong' for n in kids[0].walk()))
+        only = any(isinstance(n, Node) for n in out[i + 1:]) and (bold or not legal and re.match(r"([A-Z][\w’'-]*\s?){2,6}:$", line))
+        if re.match(r'https?://\S+$', line) and not any(n.tag == 'a' for n in p.walk()):
+            p.kids = [Node('a', {'href': here(line, site)}, [line])]
         part = legal and re.match(r'(?:Article\s+)?(\d+)\s*[–—)-]+\s*(.{3,60}?):?$', line, re.I)
         if part:
             words = part[2][0] + part[2][1:].lower() if part[2] == part[2].upper() else part[2]
@@ -133,6 +136,15 @@ def tidy(source, title, legal, site):
             joined[-1].kids += n.kids
         else:
             joined.append(n)
+    quoted = lambda n: isinstance(n, Node) and n.tag == 'p' and re.match(r'[“"].{2,160}[”"][.?!]?$', bare(n.text()))
+    i = 0
+    while i < len(joined):                                     # three or more quoted lines in a row read better as a list
+        run = i
+        while run < len(joined) and quoted(joined[run]):
+            run += 1
+        if run - i > 2:
+            joined[i:run] = [Node('ul', kids=[Node('li', kids=q.kids) for q in joined[i:run]])]
+        i += 1
     if not any(isinstance(n, Node) and n.tag == 'h2' for n in joined):
         for n in joined:
             if isinstance(n, Node) and n.tag == 'h3':

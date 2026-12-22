@@ -113,7 +113,7 @@ if ($('#mins')) $('#mins').addEventListener('change', e => {
 });
 
 /* ---- posts: Gilda's words come from her own WordPress and are laid out with this site's type ---- */
-const same = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const same = s => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
 const bare = s => s.replace(/[\s\u00a0]+/g, ' ').trim();
 const moved = { 'contact-form/': 'book/', 'work-with-me/': 'individuals/', 'organizations1/': 'organizations/' };
 const home = h => {   // links that point at her current site go to the same page here
@@ -140,8 +140,10 @@ const tidy = (html, title, legal) => {
   for (const p of parts.length ? parts : [doc.body]) out.append(...copy(p));
   for (const n of [...out.childNodes]) if (n.nodeType === 3 && !bare(n.data)) n.remove();
   for (let i = 0, el; i < 2 && (el = out.firstElementChild) && el.textContent.length < 110 && same(el.textContent).startsWith(same(title).slice(0, 12)); i++) el.remove();   // the title is already at the top
-  for (const p of $$('p', out)) {                       // a short line that is all bold is really a heading
-    const t = bare(p.textContent), only = p.children.length === 1 && bare(p.firstElementChild.textContent) === t && $('strong', p);
+  for (const p of $$('p', out)) {                       // a short line that is all bold, or Typed Like This:, is really a heading
+    const t = bare(p.textContent), bold = p.children.length === 1 && bare(p.firstElementChild.textContent) === t && $('strong', p);
+    const only = p.nextElementSibling && (bold || !legal && /^([A-Z][\w’'-]*\s?){2,6}:$/.test(t));
+    if (/^https?:\/\/\S+$/.test(t) && !$('a', p)) { const a = document.createElement('a'); a.href = home(t); a.textContent = t; p.replaceChildren(a); }
     const part = legal && t.match(/^(?:Article\s+)?(\d+)\s*[–—)-]+\s*(.{3,60}?):?$/i);
     if (p.parentElement === out && t.length < 90 && (only || part)) {
       const h = document.createElement(legal && !part ? 'h3' : 'h2'), w = part ? part[2] : t.replace(/:$/, '');
@@ -149,6 +151,10 @@ const tidy = (html, title, legal) => {
     }
   }
   for (const l of $$('ul,ol', out)) while (l.nextElementSibling && l.nextElementSibling.tagName === l.tagName) { l.append(...l.nextElementSibling.children); l.nextElementSibling.remove(); }
+  for (let n = out.firstElementChild; n; n = n.nextElementSibling) {   // three or more quoted lines in a row read better as a list
+    const run = []; for (let q = n; q && q.tagName === 'P' && /^[“"].{2,160}[”"][.?!]?$/.test(bare(q.textContent)); q = q.nextElementSibling) run.push(q);
+    if (run.length > 2) { const ul = document.createElement('ul'); n.before(ul); for (const q of run) { const li = document.createElement('li'); li.append(...q.childNodes); ul.append(li); q.remove(); } n = ul; }
+  }
   if (!$('h2', out)) for (const h of $$('h3', out)) { const b = document.createElement('h2'); b.append(...h.childNodes); h.replaceWith(b); }   // headings start at the level below the title
   for (const t of $$('table', out)) {                   // a table with three columns scrolls sideways on a phone
     const s = document.createElement('div'); s.className = 'scroll'; t.replaceWith(s); s.append(t);
