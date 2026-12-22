@@ -140,7 +140,7 @@ def voices(ids):
         live = '' if mine else f' data-voice="{html.escape(v["name"], quote=True)}" data-from="{v["from"]}"'
         face = f'<img src="/assets/img/clients/{mine["photo"]}" alt="" width="150" height="150" loading="lazy">' if mine and mine.get('photo') else ''
         words = mine['html'] if mine else f'<p>{v["gist"]}</p>'
-        out.append(f'<figure class="voice"{live}><blockquote>{words}</blockquote><figcaption>{face}<span><b>{v["name"]}</b>{role}</span></figcaption></figure>')
+        out.append(f'<figure class="voice"{live}><blockquote>{words}</blockquote><figcaption{"" if v.get("photo", True) else " class=bare"}>{face}<span><b>{v["name"]}</b>{role}</span></figcaption></figure>')
     return '\n'.join(out)
 
 def face(i):

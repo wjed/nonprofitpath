@@ -24,6 +24,8 @@ SKIP = {'script', 'style', 'form', 'noscript', 'iframe', 'img', 'svg', 'figure',
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 MOVED = {'contact-form/': 'book/', 'work-with-me/': 'individuals/', 'organizations1/': 'organizations/'}
 
+LABEL = {'': 'The Non-Profit Path', 'book/': 'Book a free call', 'free-tools/': 'Get the free guides', 'individuals/': 'See individual coaching', 'organizations/': 'See organization support'}
+
 bare = lambda s: re.sub(r'[\s\u00a0]+', ' ', s).strip()
 same = lambda s: re.sub(r'[^a-z0-9]+', '', s.lower().replace('&', 'and'))
 
@@ -109,14 +111,22 @@ def curl(node, last=None):
         if block:
             last[0] = ''
 
-def here(link, site):
-    """A link to a page on the current site becomes a link to the same page on this one."""
+def place(link, site):
+    """Where a page on the current site lives on this one."""
     if not link.startswith(site):
-        return link
+        return None
     rest = link[len(site):].lstrip('/')
     if re.search(r'^(wp-|category|tag|author|\?)|\.\w+$', rest):
-        return link
-    return '/' + ('free-tools/' if rest.startswith('#free') else MOVED.get(rest, rest))
+        return None
+    return 'free-tools/' if rest.startswith('#free') else MOVED.get(rest, rest)
+
+def here(link, site):
+    to = place(link, site)
+    return link if to is None else '/' + to
+
+def named(text, link, site):
+    """A plain label, in place of a bare address or a pasted page title."""
+    return re.search(r'^https?://\S+$|\(nonprofitpath\.com\)$', bare(text), re.I) and LABEL.get(place(link, site)) or text
 
 def copy(node, site):
     if isinstance(node, str):
@@ -133,6 +143,8 @@ def copy(node, site):
         if not re.match(r'(https?:|mailto:)', link, re.I):
             return kids
         out.attrs['href'] = here(link, site)
+        if named(out.text(), link, site) != out.text():
+            out.kids = [named(out.text(), link, site)]
     return [out] if tag in ('br', 'td', 'th') or bare(out.text()) else []
 
 def tidy(source, title, legal, site):
@@ -151,7 +163,7 @@ def tidy(source, title, legal, site):
         bold = len(kids) == 1 and bare(kids[0].text()) == line and (kids[0].tag == 'strong' or any(n.tag == 'strong' for n in kids[0].walk()))
         only = any(isinstance(n, Node) for n in out[i + 1:]) and (bold or not legal and re.match(r"([A-Z][\w’'-]*\s?){2,6}:$", line))
         if re.match(r'https?://\S+$', line) and not any(n.tag == 'a' for n in p.walk()):
-            p.kids = [Node('a', {'href': here(line, site)}, [line])]
+            p.kids = [Node('a', {'href': here(line, site)}, [named(line, line, site)])]
         part = legal and re.match(r'(?:Article\s+)?(\d+)\s*[–—)-]+\s*(.{3,60}?):?$', line, re.I)
         if part:
             words = part[2][0] + part[2][1:].lower() if part[2] == part[2].upper() else part[2]

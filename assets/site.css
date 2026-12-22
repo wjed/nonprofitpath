@@ -132,6 +132,7 @@ figure,blockquote{margin:0}
 .big-voice blockquote p{font:700 clamp(2rem,1.2rem + 2.9vw,3.4rem)/1.08 var(--head);letter-spacing:-.012em;margin:0 0 26px;text-wrap:balance}
 .voice blockquote p{margin:0 0 .8em;font-size:1.12rem;line-height:1.62;text-wrap:pretty}
 figcaption{display:flex;align-items:center;gap:16px;font:500 1.02rem/1.35 var(--head);min-height:64px}
+figcaption.bare{min-height:0}
 figcaption b{display:block;font-weight:700;font-size:1.14rem}
 figcaption img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;background:var(--sky)}
 .big-voice figcaption img{width:84px;height:84px}

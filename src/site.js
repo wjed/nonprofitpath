@@ -103,10 +103,16 @@ if ($('#mins')) $('#mins').addEventListener('change', e => {
 const same = s => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
 const bare = s => s.replace(/[\s\u00a0]+/g, ' ').trim();
 const moved = { 'contact-form/': 'book/', 'work-with-me/': 'individuals/', 'organizations1/': 'organizations/' };
-const home = h => {   // links that point at her current site go to the same page here
-  if (!WP || !h.startsWith(WP)) return h;
-  const rest = h.slice(WP.length).replace(/^\//, ''), to = rest.startsWith('#free') ? 'free-tools/' : moved[rest] || rest;
-  if (/^(wp-|category|tag|author|\?)|\.\w+$/.test(rest)) return h;   // a file or a list that only exists over there
+const place = h => {                                   // where a page on her current site lives on this one
+  if (!WP || !h.startsWith(WP)) return null;
+  const rest = h.slice(WP.length).replace(/^\//, '');
+  if (/^(wp-|category|tag|author|\?)|\.\w+$/.test(rest)) return null;   // a file or a list that only exists over there
+  return rest.startsWith('#free') ? 'free-tools/' : moved[rest] || rest;
+};
+const LABEL = { '': 'The Non-Profit Path', 'book/': 'Book a free call', 'free-tools/': 'Get the free guides', 'individuals/': 'See individual coaching', 'organizations/': 'See organization support' };
+const named = (text, h) => /^https?:\/\/\S+$|\(nonprofitpath\.com\)$/i.test(bare(text)) && LABEL[place(h)] || text;   // instead of a bare address or a pasted page title
+const home = h => {                                    // links that point at her current site go to the same page here
+  const to = place(h); if (to === null) return h;
   if (views.length) return '#' + (to.split('/').filter(Boolean).pop() || 'home');
   return local(ROOT + to || './');
 };
@@ -133,7 +139,7 @@ const copy = node => {
   const kids = [...node.childNodes].flatMap(copy), tag = INLINE[node.tagName] || BLOCK[node.tagName];
   if (!tag) return kids;
   const el = document.createElement(tag); el.append(...kids);
-  if (tag === 'a') { const h = node.getAttribute('href') || ''; if (!/^(https?:|mailto:)/i.test(h)) return kids; el.href = home(h); }
+  if (tag === 'a') { const h = node.getAttribute('href') || ''; if (!/^(https?:|mailto:)/i.test(h)) return kids; el.href = home(h); const t = el.textContent, n = named(t, h); if (n !== t) el.textContent = n; }
   return /^(br|td|th)$/.test(tag) || bare(el.textContent) ? [el] : [];
 };
 const tidy = (html, title, legal) => {
@@ -145,7 +151,7 @@ const tidy = (html, title, legal) => {
   for (const p of $$('p', out)) {                       // a short line that is all bold, or Typed Like This:, is really a heading
     const t = bare(p.textContent), bold = p.children.length === 1 && bare(p.firstElementChild.textContent) === t && $('strong', p);
     const only = p.nextElementSibling && (bold || !legal && /^([A-Z][\w’'-]*\s?){2,6}:$/.test(t));
-    if (/^https?:\/\/\S+$/.test(t) && !$('a', p)) { const a = document.createElement('a'); a.href = home(t); a.textContent = t; p.replaceChildren(a); }
+    if (/^https?:\/\/\S+$/.test(t) && !$('a', p)) { const a = document.createElement('a'); a.href = home(t); a.textContent = named(t, t); p.replaceChildren(a); }
     const part = legal && t.match(/^(?:Article\s+)?(\d+)\s*[–—)-]+\s*(.{3,60}?):?$/i);
     if (p.parentElement === out && t.length < 90 && (only || part)) {
       const h = document.createElement(legal && !part ? 'h3' : 'h2'), w = part ? part[2] : t.replace(/:$/, '');
