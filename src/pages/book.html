@@ -1,0 +1,34 @@
+---
+url: /book/
+nav: book
+title: Book a free call
+description: Book a free 30-minute call with Gilda for yourself, or a free 45-minute empowerment session for your organization.
+symbols: yes
+end: no
+---
+<section class="bk">
+<svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+<div class="w">
+<h1 tabindex="-1">Who’s the call for?</h1>
+<p class="lead">Both calls are free. Bring what’s on your mind, and you’ll work out a next step together.</p>
+<div class="post">
+<a class="sign" id="for-me" href="{{site.call_for_me}}"><h2>It’s for me</h2><p>Back to Balance discovery session. 30 minutes to get a fresh perspective and see whether coaching is a good fit.</p><b>Choose a time</b></a>
+<a class="sign" id="for-an-organization" href="{{site.call_for_organization}}"><h2>It’s for my organization</h2><p>Empowerment session. 45 minutes by Google Meet or phone, to start uncovering what’s behind your team’s burnout.</p><b>Choose a time</b></a>
+</div>
+</div>
+</section>
+<section class="band">
+<div class="w say">
+<div><h2>Rather write first?</h2>
+<p style="margin-top:18px">Tell Gilda a little about what’s going on and what you’d like to change. She’ll help you find a time to talk.</p>
+<p class="mail"><a href="mailto:{{site.email}}">{{site.email}}</a></p>
+<button class="plain" type="button" id="copy" data-text="{{site.email}}">Copy the address</button></div>
+<form id="f-say" data-done="say">
+<label for="s-name">Your name<input id="s-name" name="name" autocomplete="name" required></label>
+<label for="s-mail">Email<input id="s-mail" name="email" type="email" autocomplete="email" required></label>
+<label for="s-for">I’m writing about<select id="s-for"><option>Coaching for me</option><option>Support for my organization</option><option>Something else</option></select></label>
+<label for="s-msg">What’s going on?<textarea id="s-msg" required></textarea></label>
+<button class="btn" type="submit">Send to Gilda</button>
+</form>
+</div>
+</section>

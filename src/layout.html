@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-root="{{root}}" data-wp="{{site.wordpress}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+{{head}}<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the page</a>
+{{symbols}}{{strip}}<header class="top" id="top">
+<div class="w">
+<a class="logo" href="/" aria-label="The Non-Profit Path, home">{{logo}}The Non-Profit Path</a>
+<a class="btn mini" href="/book/">Book a free call</a>
+<button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav" aria-label="Main">
+<a href="/individuals/" data-nav="individuals">Individuals</a><a href="/organizations/" data-nav="organizations">Organizations</a><a href="/about/" data-nav="about">About Gilda</a><a href="/blog/" data-nav="blog">Blog</a><a href="/free-tools/" data-nav="free-tools">Free tools</a>
+<a class="btn" href="/book/">Book a free call</a>
+</nav>
+</div>
+</header>
+
+<main id="content">
+{{content}}
+</main>
+
+{{end}}<footer>
+<div class="w">
+<div class="cols">
+<div><a class="logo" href="/">The Non-Profit Path</a><p style="margin:0">{{site.tagline}}</p></div>
+<div><h2>Coaching</h2><a href="/individuals/">Individuals</a><a href="/personal-development-coaching/">90-day coaching</a><a href="/organizations/">Organizations</a><a href="/leadership-support/">Leaders</a><a href="/book/">Book a free call</a></div>
+<div><h2>Free help</h2><a href="/blog/">Blog</a><a href="/free-tools/">Free guides</a><a href="/about/top-10-tips-to-improve-any-relationship/">Ten relationship tips</a><a href="/gildas-gems/">Gilda’s Gems</a></div>
+<div><h2>More</h2><a href="/about/">About Gilda</a><a href="/operation-mission-impact/">Course login</a><a href="/privacy-policy/">Privacy policy</a><a href="/terms-conditions/">Terms and conditions</a></div>
+<div><h2>Follow along</h2><a href="https://www.youtube.com/channel/UCm1eGY8KCWOAEJXmvj9tHdQ">YouTube</a><a href="https://www.linkedin.com/in/gilda-vanderheyden-942923205/">LinkedIn</a><a href="https://www.instagram.com/thenonprofitpath/">Instagram</a><a href="https://pin.it/4OEv7l4">Pinterest</a><a href="https://twitter.com/NonProfitPath/media">X</a></div>
+</div>
+<p class="small fine">© 2026 The Non-Profit Path. Coaching isn’t a substitute for medical, legal or financial advice.</p>
+</div>
+</footer>
+<script src="/assets/site.js"></script>
+</body>
+</html>
