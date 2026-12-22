@@ -111,6 +111,21 @@ const home = h => {   // links that point at her current site go to the same pag
   return local(ROOT + to || './');
 };
 const INLINE = { A: 'a', STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', BR: 'br' }, BLOCK = { P: 'p', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h3', H5: 'p', H6: 'p', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', TABLE: 'table', TBODY: 'tbody', THEAD: 'thead', TR: 'tr', TD: 'td', TH: 'th' };
+const curly = (t, before = '') => {                    // straight quote marks become curly ones, like everywhere else on the site
+  let opens = false;
+  return t.replace(/["']/g, (q, i) => {
+    const a = i ? t[i - 1] : before; if (!a || !/["']/.test(a)) opens = !a || /[\s(\[–—“‘]/.test(a);
+    if (q === '"') return opens ? '“' : '”';
+    return opens && !/^'(\d|(til|tis|twas|em|cause)\b)/i.test(t.slice(i)) ? '‘' : '’';
+  });
+};
+const curl = root => {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n, block = null, before = '';
+  while ((n = w.nextNode())) {
+    const b = n.parentElement.closest('p,li,h2,h3,td,th,blockquote'); if (b !== block) { block = b; before = ''; }
+    n.data = curly(n.data, before); before = n.data.slice(-1) || before;
+  }
+};
 const SKIP = /^(SCRIPT|STYLE|FORM|NOSCRIPT|IFRAME|IMG|SVG|FIGURE|BUTTON|INPUT)$/i;
 const copy = node => {
   if (node.nodeType === 3) return [document.createTextNode(node.data.replace(/\u00a0/g, ' '))];
@@ -147,7 +162,7 @@ const tidy = (html, title, legal) => {
     const s = document.createElement('div'); s.className = 'scroll'; t.replaceWith(s); s.append(t);
     if (t.rows[0] && t.rows[0].cells.length > 2) { t.className = 'three'; s.tabIndex = 0; s.setAttribute('role', 'region'); s.setAttribute('aria-label', 'Table'); }
   }
-  return out.childNodes;
+  curl(out); return out.childNodes;
 };
 const contents = box => {   // legal pages: build "On this page" from the headings
   const toc = $('.toc'), hs = $$('h2', box); if (!toc || hs.length < 4) return;
@@ -198,8 +213,9 @@ const split = paras => {                               // a long quote shows its
   return [first, rest];
 };
 const speak = (box, to) => {
-  const paras = paragraphs($('.elementor-testimonial-content', box)); if (!paras.length) return;
-  if (!/^[“"]/.test(paras[0])) { paras[0] = '“' + paras[0]; paras[paras.length - 1] += '”'; }
+  let paras = paragraphs($('.elementor-testimonial-content', box)).map(t => curly(t)); if (!paras.length) return;
+  const all = paras.join(' ');                         // some start with "After working with Gilda," and put the rest in quotes
+  if (!/^“/.test(all) && !/“.*”[.!?]?$/.test(all)) { paras = paras.map(t => t.replace(/“/g, '‘').replace(/”/g, '’')); paras[0] = '“' + paras[0]; paras[paras.length - 1] += '”'; }
   const [first, rest] = split(paras), p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
   to.replaceChildren(...first.map(p));
   if (rest.length) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = 'Read the rest'; d.append(s, ...rest.map(p)); to.append(d); }

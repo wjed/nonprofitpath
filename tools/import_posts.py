@@ -81,6 +81,34 @@ class Reader(HTMLParser):
 
 # ------------------------------------------------------------------ the same tidying as tidy() in src/site.js
 
+def curly(text, before=''):
+    """Straight quote marks become curly ones, like everywhere else on the site."""
+    out, opens = [], False
+    for i, c in enumerate(text):
+        if c not in '"\'':
+            out.append(c)
+            continue
+        a = text[i - 1] if i else before
+        if not a or a not in '"\'':
+            opens = not a or a.isspace() or a in '([–—“‘'
+        if c == '"':
+            out.append('“' if opens else '”')
+        else:
+            out.append('‘' if opens and not re.match(r"'(\d|(til|tis|twas|em|cause)\b)", text[i:], re.I) else '’')
+    return ''.join(out)
+
+def curl(node, last=None):
+    last = last if last is not None else ['']
+    for i, k in enumerate(node.kids):
+        if isinstance(k, str):
+            node.kids[i] = curly(k, last[0])
+            last[0] = node.kids[i][-1:] or last[0]
+            continue
+        block = k.tag in BLOCK.values()
+        curl(k, [''] if block else last)
+        if block:
+            last[0] = ''
+
 def here(link, site):
     """A link to a page on the current site becomes a link to the same page on this one."""
     if not link.startswith(site):
@@ -156,7 +184,9 @@ def tidy(source, title, legal, site):
                 n.attrs['class'] = 'three'
                 box.attrs.update({'tabindex': '0', 'role': 'region', 'aria-label': 'Table'})
             joined[i] = box
-    return joined
+    whole = Node('div', kids=joined)
+    curl(whole)
+    return whole.kids
 
 # ------------------------------------------------------------------ what clients said, laid out the same way as speak() in src/site.js
 
@@ -216,7 +246,10 @@ def spoken(box):
     paras = paragraphs(find(box, 'elementor-testimonial-content') or Node('p'))
     if not paras:
         raise ValueError('no words found')
-    if paras[0][0] not in '“"':
+    paras = [curly(t) for t in paras]
+    said = ' '.join(paras)                                     # some start with "After working with Gilda," and put the rest in quotes
+    if not said.startswith('“') and not re.search(r'“.*”[.!?]?$', said):
+        paras = [t.replace('“', '‘').replace('”', '’') for t in paras]
         paras[0] = '“' + paras[0]
         paras[-1] += '”'
     first, rest = split(paras)
