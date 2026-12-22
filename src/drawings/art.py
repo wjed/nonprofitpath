@@ -44,10 +44,12 @@ def days():
     g += hill(back, '#7FBDB6') + hill(mid, '#4C9F95') + tree(1290, 416, 1.05) + tree(1330, 413, .8)
     g += hill(front, '#1F7C70')
     g += road([(1010, 590, 190), (1090, 540, 112), (1190, 508, 62), (1240, 486, 34), (1262, 474, 22)], '#F3B64B')
-    rain = ''
-    for i in range(46):
-        x, y = 742 + (i * 53) % 470, 196 + (i * 97) % 300
-        rain += f'M{x} {y}l-13 40'
+    rain, lean = '', .325                               # evenly spaced streaks that never touch, and none under the umbrella
+    for col in range(12):
+        for row in range(5):
+            x, y, long = 752 + col * 43 + row % 2 * 19, 200 + row * 68 + col * 37 % 46, 30 + (col * 7 + row * 11) % 15
+            if y < 488 and not (y > 262 and 912 < x + (y - 334) * lean < 1218):
+                rain += f'M{x} {y}l{f(-long * lean)} {long}'
     g += stroke(rain, '#fff', 3.4, 'opacity=".62"')
     g += cloud(900, 116, 1.45, '#7FB1B7', '#6EA2A9') + cloud(808, 160, 1.1, '#93C1C5', '#80B1B6') + cloud(1096, 118, 1.95, '#fff', '#DCEEEF')
     # walker
