@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Builds the website. Nothing to install: it only needs Python 3.
 
-    python3 build.py                 writes the finished site to docs/
+    python3 build.py                 writes the finished site to the top of this repo
     python3 build.py --one FILE      also writes the whole site as one HTML file you can double-click
     python3 build.py --preview DIR   also writes a one-page version that uses the asset files beside it
 """
 import base64, html, json, os, re, shutil, sys, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC, OUT = os.path.join(HERE, 'src'), os.path.join(HERE, 'docs')
+SRC, OUT = os.path.join(HERE, 'src'), HERE          # GitHub Pages serves the top of the repo
 sys.path.insert(0, os.path.join(SRC, 'drawings'))
 import art, landscape            # noqa: E402  (the drawings are Python too)
 
@@ -218,12 +218,19 @@ def full_page(meta, body):
         page = page.replace('<script src="assets/site.js">', resets(lambda s: s + '/') + '\n<script src="assets/site.js">')
     return page.replace('{{root}}', root)
 
+KEEP = {'.git', '.gitignore', 'CNAME', 'README.md', 'build.py', 'content', 'src', 'tools'}      # the build never touches these
+
+def clear():
+    """Take away what the last build made, going by the list it left in src/built.txt."""
+    listing = os.path.join(SRC, 'built.txt')
+    for name in read('built.txt').split('\n') if os.path.exists(listing) else []:
+        path = os.path.join(OUT, name)
+        if name and name not in KEEP and '/' not in name and os.path.exists(path):
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+
 def build():
     pages = load_pages()
-    for name in os.listdir(OUT) if os.path.isdir(OUT) else []:       # start clean, but keep a custom domain
-        if name != 'CNAME':
-            path = os.path.join(OUT, name)
-            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    clear()
     shutil.copytree(os.path.join(SRC, 'assets'), os.path.join(OUT, 'assets'))
     art.write(os.path.join(OUT, 'assets', 'art'))
     for name in ('site.css', 'site.js'):
@@ -244,6 +251,8 @@ def build():
     if SITE['url'] and not SITE['preview']:
         urls = ''.join(f'<url><loc>{SITE["url"].rstrip("/")}{m["url"]}</loc></url>\n' for m, _ in pages if not m.get('hidden'))
         write(os.path.join(OUT, 'sitemap.xml'), f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
+    made = {(m['url'].strip('/') or 'index.html').split('/')[0] for m, _ in pages} | set(MOVED) | {'assets', '.nojekyll', 'robots.txt', 'sitemap.xml'}
+    write(os.path.join(SRC, 'built.txt'), '\n'.join(sorted(made)) + '\n')
     return pages
 
 # ------------------------------------------------------------------ everything in one document
@@ -290,8 +299,7 @@ def embed(page):
 
 if __name__ == '__main__':
     done = build()
-    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
-    print(f'docs/: {len(done)} pages, {len(MOVED)} forwarding addresses, {size / 1e6:.1f} MB')
+    print(f'Built {len(done)} pages and {len(MOVED)} forwarding addresses. Open index.html to see the site.')
     args = sys.argv[1:]
     if '--one' in args:
         target = args[args.index('--one') + 1]

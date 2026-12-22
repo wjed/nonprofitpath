@@ -4,9 +4,9 @@ A design concept for [nonprofitpath.com](https://nonprofitpath.com/), Gilda Vand
 
 ## See it
 
-**On your computer:** click **Code**, then **Download ZIP**. Unzip it and open `docs/index.html`.
+**On your computer:** click **Code**, then **Download ZIP**. Unzip it and open `index.html`.
 
-**Online:** go to **Settings**, then **Pages**. Under "Build and deployment", choose **Deploy from a branch**, pick `main` and `/docs`, and click **Save**. After a minute or two the site is at https://wjed.github.io/nonprofitpath/.
+**Online:** https://wjed.github.io/nonprofitpath/. GitHub Pages serves it from the top of the `main` branch, and it updates a minute or two after each push.
 
 While it's a concept, a strip at the top says so, the forms don't send, and search engines are asked to skip it.
 
@@ -18,7 +18,7 @@ Edit the files in `src/`, then run:
 python3 build.py
 ```
 
-This rewrites `docs/`, so don't edit anything in there by hand. It needs Python 3 and nothing else.
+This rewrites the pages at the top of the repo (`index.html`, `about/`, `blog/` and so on), so don't edit those by hand. It needs Python 3 and nothing else.
 
 | To change | Open |
 | --- | --- |
@@ -52,7 +52,7 @@ It only reads from her site.
 2. Give the course a new home. The Operation Mission Impact login still points at her WordPress, at the same address this site would take over. Put the new link in `course_login` in `src/site.json`.
 3. Connect the forms in `src/site.json`. `guide_form` takes the form address from Kit (formerly ConvertKit), which her current site uses. `message_form` takes the address from any form service, such as Formspree.
 4. In the same file, set `preview` to `false` and `url` to `https://nonprofitpath.com`.
-5. Run `python3 build.py` and publish `docs/`.
+5. Run `python3 build.py`, push, and add the domain under **Settings**, then **Pages**.
 
 Seven of the current addresses have moved, such as `/work-with-me/`. Each one forwards to its new page.
 

@@ -1,6 +1,6 @@
 """One drawing per page. Each is 1440 x 560 with calm space on the left for a title and the subject around x = 1070.
 
-Run `python3 build.py` from the top folder and these are written to docs/assets/art/.
+Run `python3 build.py` from the top folder and these are written to assets/art/.
 """
 import math
 from lines import smooth, unwind
