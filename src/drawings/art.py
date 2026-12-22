@@ -3,28 +3,17 @@
 Run `python3 build.py` from the top folder and these are written to assets/art/.
 """
 import math
-from lines import smooth, unwind
+from lines import smooth
 from kit import *
 
 ART = {}
 
-def art(name, title, background):
+def art(name, title, background, size=(1440, 560), window=None):
+    """Registers a drawing. `window` shows only part of it, as (x, y, width, height)."""
     def add(fn):
-        ART[name] = (title, background, fn)
+        ART[name] = (title, background, fn, size, window)
         return fn
     return add
-
-def knot_points(x, y, size, turns=6.2, seed=12, tail=0, mess=.72):
-    """A tangle about `size` tall that runs out to the right as a calm line `tail` long."""
-    s = size / 200
-    pts = unwind([(0, 0), (.6, 62), (.86, 190), (1, 260)], [(0, 0), (.6, turns), (.86, turns + 2.2), (1, turns + 2.7)],
-                 [(0, 96), (.6, 60), (.8, 30), (.88, 0), (1, 0)], [(0, 88), (.6, 58), (.86, 24), (.92, 10), (1, 2)],
-                 [(0, 0), (1, 14)], seed, n=300, mess=mess, messy_until=.62, prec=4)
-    pts = [(x + px * s, y + py * s) for px, py in pts]
-    if tail:
-        lx, ly = pts[-1]
-        pts += [(lx + tail * t, ly + math.sin(t * 5) * 9 * (1 - t)) for t in (i / 20 for i in range(1, 21))]
-    return pts
 
 # ---------------------------------------------------------------- the nine posts
 
@@ -70,27 +59,27 @@ def days():
     g += shape('M1066 214C1022 236 1000 280 982 334C964 318 946 320 930 336C934 262 992 214 1066 214Z', '#DB4F8B') + shape('M1066 214C1110 236 1132 280 1150 334C1168 318 1186 320 1202 336C1198 262 1140 214 1066 214Z', LOTUS_DARK) + stroke('M1066 214V202', INK, 6)
     return g
 
-@art('elementor-2419', 'A speech bubble full of tangled line, and a second one where the line runs calmly to the sun', '#F6C9DA')
+@art('elementor-2419', 'One speech bubble full of comic-strip swearing, and another with a sun in it', '#F6C9DA')
 def language():
     g = hill([(-40, 470), (240, 442), (560, 470), (880, 486), (1160, 462), (1480, 440)], '#7CC7B6')
     g += hill([(-40, 520), (300, 494), (640, 516), (980, 520), (1480, 490)], '#2C9A89') + tree(742, 502, .9) + tree(778, 508, .7)
-    g += shape('M742 96H1010C1032 96 1046 110 1046 132V276C1046 298 1032 312 1010 312H884L838 366 834 312H742C720 312 706 298 706 276V132C706 110 720 96 742 96Z', INK)
-    g += shape('M1130 214H1362C1384 214 1398 228 1398 250V372C1398 394 1384 408 1362 408H1322L1312 456 1266 408H1130C1108 408 1094 394 1094 372V250C1094 228 1108 214 1130 214Z', '#fff')
-    p = knot_points(836, 208, 118, turns=5.6, seed=3, mess=.5)
-    lx, ly = p[-1]
-    p += curve([(lx, ly), (1050, 236), (1100, 296), (1166, 316), (1224, 300)], 10)[1:]
-    g += stroke(smooth(p), PATH, 9) + sun(1300, 306, 34, '#FFDC68', .0) + rays(1300, 306, 12, PATH, 1, 58) + circle(1300, 306, 34, '#FFDC68') + f'<circle cx="1300" cy="306" r="40" fill="none" stroke="#fff" stroke-width="7"/>'
+    # what you mutter, and what you could say instead
+    said = shape('M36 0H304C326 0 340 14 340 36V180C340 202 326 216 304 216H176L130 270 126 216H36C14 216 0 202 0 180V36C0 14 14 0 36 0Z', INK)
+    said += stroke('M58 66L46 150M90 66L78 150M36 92H102M32 124H98', SUN, 12)
+    said += shape('M162 56L120 118H146L132 162 180 96H152L166 56Z', '#EE7FAB')
+    said += shape('M204 62C204 54 226 54 226 62L221 126H209Z', '#fff') + circle(215, 150, 9.5, '#fff')
+    said += ''.join(stroke(f'M{f(282 - 32 * math.cos(a))} {f(108 - 32 * math.sin(a))}L{f(282 + 32 * math.cos(a))} {f(108 + 32 * math.sin(a))}', '#7FD3C1', 12) for a in (math.pi / 2, math.pi / 6, 5 * math.pi / 6))
+    kinder = 'M36 0H268C290 0 304 14 304 36V158C304 180 290 194 268 194H228L218 242 172 194H36C14 194 0 180 0 158V36C0 14 14 0 36 0Z'
+    g += group(said, 866, 80)
+    g += group(f'<path d="{kinder}" fill="#fff" stroke="#F6C9DA" stroke-width="16" paint-order="stroke"/>' + rays(152, 97, 12, PATH, 1, 74) + circle(152, 97, 52, '#fff') + circle(152, 97, 43, SUN), 1082, 264)
     return g
 
-@art('the-art-of-letting-go', 'A plane leaves a looping golden trail that straightens out, above a pink suitcase on a hill', SKY)
+@art('the-art-of-letting-go', 'A plane climbing away over a pink suitcase left on a hill', SKY)
 def letting_go():
     g = rays(1330, 420, 22, '#fff', .4) + sun(1330, 420, 58) + cloud(1290, 262, 1.05, '#fff', '#E1F3F2') + cloud(800, 92, .9, '#fff', '#E1F3F2') + cloud(1110, 74, .62, '#fff', '#E1F3F2')
     g += hill([(-40, 440), (240, 408), (560, 424), (900, 446), (1200, 420), (1480, 404)], '#A3DCCB') + hill([(-40, 500), (300, 462), (640, 478), (980, 470), (1240, 476), (1480, 460)], '#57B5A3') + tree(1384, 474, 1) + tree(1420, 470, .76)
     g += hill([(-40, 548), (300, 520), (700, 528), (1040, 500), (1480, 536)], '#2C9A89')
-    pts = [(792 + (x - 0) * 1.0, y) for x, y in unwind([(0, 40), (.42, 92), (.78, 262), (1, 330)], [(0, 0), (.42, 4.6), (.78, 7.7), (1, 8.2)], [(0, 74), (.42, 56), (.7, 40), (.8, 0), (1, 0)], [(0, 66), (.42, 54), (.78, 28), (.88, 8), (1, 0)], [(0, 262), (1, 214)], 5, n=320, mess=.6, messy_until=.42, prec=3.4)]
-    lx, ly = pts[-1]
-    pts += curve([(lx, ly), (1172, 196), (1218, 170), (1262, 138)], 10)[1:]
-    g += stroke(smooth(pts), PATH, 9)
+    g += road([(700, 306, .5), (800, 300, 4), (930, 276, 8), (1060, 236, 11), (1170, 188, 13), (1256, 144, 14)], '#fff', 1)
     plane = shape('M-70 6C-70-6-52-12-24-12H40C62-12 78-4 82 4C78 12 62 18 40 18H-24C-52 18-70 16-70 6Z', '#fff') + shape('M-70 6C-52 14 40 14 82 4C78 12 62 18 40 18H-24C-52 18-70 16-70 6Z', '#D5E8EC')
     plane += shape('M-62-2L-80-40H-58L-36-10Z', LOTUS) + shape('M2-10L-22-52H-2L36-11Z', '#E8F3F4') + shape('M-4 12L-40 58H-16L34 13Z', '#AFCFD6') + shape('M56-9C64-7 72-3 76 1H58Z', INK)
     plane += ''.join(circle(x, -2, 3.6, LAGOON) for x in range(-26, 48, 14))
@@ -176,8 +165,7 @@ def grateful():
     g = stars(20, 7, 20, 690, 30, 280, '#fff', 2) + stars(60, 21, 690, 1430, 20, 440, '#fff', 3.6)
     g += hill([(-40, 416), (240, 380), (560, 402), (860, 424), (1140, 392), (1480, 366)], '#4A6F96') + pine(1330, 388, 1.2, '#2F5F7E', '#D5E8F1', '#24476B') + pine(1384, 384, .9, '#2F5F7E', '#D5E8F1', '#24476B') + pine(800, 420, .9, '#2F5F7E', '#D5E8F1', '#24476B')
     g += hill([(-40, 500), (300, 466), (640, 486), (980, 478), (1240, 484), (1480, 458)], '#CBE1EC')
-    smoke = curve([(1160, 196), (1150, 170), (1178, 148), (1206, 160), (1196, 184), (1172, 172), (1186, 128), (1232, 104), (1290, 112)], 12)
-    g += stroke(smooth(smoke), PATH, 7) + rect(1144, 198, 34, 72, LOTUS_DARK) + shape('M1138 202C1140 190 1182 190 1184 202V210H1138Z', '#fff')
+    g += cloud(1172, 168, .15, '#93A9D6') + cloud(1196, 132, .24, '#7F96C8') + cloud(1240, 86, .36, '#667DB4') + rect(1144, 198, 34, 72, LOTUS_DARK) + shape('M1138 202C1140 190 1182 190 1184 202V210H1138Z', '#fff')
     g += rect(930, 318, 270, 176, '#F3E8CF') + rect(1140, 318, 60, 176, '#DDCFAE') + shape('M898 328L1065 206 1232 328Z', INK) + shape('M890 332C900 308 1040 212 1065 200C1090 212 1230 308 1240 332C1224 338 1206 322 1190 326C1170 330 1156 312 1138 314C1116 316 1094 296 1065 292C1036 296 1014 316 992 314C974 312 960 330 940 326C924 322 906 338 890 332Z', '#fff')
     win = lambda x, y, w=48, h=52: rect(x - 5, y - 5, w + 10, h + 10, '#fff') + rect(x, y, w, h, SUN) + stroke(f'M{x + w / 2} {y}V{y + h}M{x} {y + h / 2}H{x + w}', '#fff', 4)
     g += win(956, 372) + win(1126, 372) + circle(1065, 262, 20, '#fff') + circle(1065, 262, 15, SUN)
@@ -213,9 +201,9 @@ def ten_tips():
     g += tree(790, 408, 1.5) + tree(742, 412, 1.05) + tree(1346, 398, 1.5, '#C4286A', '#E8709F', '#6E1739') + tree(1396, 396, 1.05, '#C4286A', '#E8709F', '#6E1739')
     return g
 
-@art('leadership-support', 'Someone calling out from a canyon ledge as the echo comes back', '#0C5A63')
+@art('leadership-support', 'Someone on a canyon ledge asks a question, and an answer comes back from the other side', '#0C5A63')
 def leadership():
-    g = circle(1140, 330, 132, '#FFE27F') + '<circle cx="1140" cy="330" r="132" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="22"/>'
+    g = rays(1112, 404, 22, '#fff', .07, 1500) + circle(1112, 404, 122, '#FFE27F') + '<circle cx="1112" cy="404" r="122" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="20"/>'
     g += hill([(-40, 520), (300, 498), (620, 512), (900, 470), (1120, 474), (1300, 452), (1480, 456)], '#207C71')
     def wall(side):
         s = ''
@@ -229,14 +217,12 @@ def leadership():
                 s += shape(f'M1480 {y0 - 90}C1420 {y0 - 98} 1360 {y0 - 84} {x} {y0 - 90}C{x - 14} {y0 - 72} {x + 6} {y0 - 50} {x - 8} {y0 - 24}L1480 {y0 - 24}Z', c)
         return s
     g += wall('l') + wall('r') + rect(1276, 440, 200, 140, '#8E1748') + hill([(-40, 552), (400, 540), (700, 530), (960, 536), (1240, 526), (1480, 536)], '#19685F')
-    for i, r in enumerate((70, 118, 166, 214, 262)):
-        a = .52
-        x0, y0 = 868, 196
-        g += stroke(f'M{f(x0 + r * math.cos(-a))} {f(y0 + r * math.sin(-a))}A{r} {r} 0 0 1 {f(x0 + r * math.cos(a))} {f(y0 + r * math.sin(a))}', PATH, 9 - i * .9, f'opacity="{f(1 - i * .13)}"')
-    for i, r in enumerate((60, 100, 140)):
-        a = .5
-        x0, y0 = 1330, 258
-        g += stroke(f'M{f(x0 - r * math.cos(-a))} {f(y0 + r * math.sin(-a))}A{r} {r} 0 0 0 {f(x0 - r * math.cos(a))} {f(y0 + r * math.sin(a))}', '#fff', 6 - i, f'opacity="{f(.8 - i * .2)}"')
+    # what goes out, and what comes back
+    ask = shape('M924 60H1030C1048 60 1060 72 1060 90V172C1060 190 1048 202 1030 202H944L886 222 906 186V90C906 72 916 60 934 60Z', '#fff')
+    ask += stroke('M956 110C958 88 1010 86 1010 114C1010 134 982 132 982 152', INK, 13) + circle(982, 176, 8, INK)
+    answer = shape('M1142 118H1240C1258 118 1270 130 1270 148V212L1312 240 1254 246C1250 248 1246 248 1240 248H1142C1124 248 1112 236 1112 218V148C1112 130 1124 118 1142 118Z', SUN)
+    answer += shape('M1182 146C1182 138 1200 138 1200 146L1196 200H1186Z', LOTUS_DARK) + circle(1191, 220, 8.5, LOTUS_DARK)
+    g += group(ask, 0, 26) + group(answer, 0, 6)
     # the person
     px, py = 822, 250
     g += rect(px - 14, py - 44, 11, 46, INK) + rect(px + 5, py - 44, 11, 46, INK) + shape(f'M{px - 22} {py - 40}L{px - 18} {py - 98}C{px - 16} {py - 110} {px + 18} {py - 110} {px + 20} {py - 98}L{px + 24} {py - 40}Z', SUN)
@@ -271,10 +257,7 @@ def lost():
     g = cloud(1300, 104, 1.1, '#fff', '#E4F1F0') + cloud(780, 90, .8, '#fff', '#E4F1F0')
     g += hill([(-40, 392), (240, 360), (560, 380), (860, 396), (1140, 366), (1480, 350)], '#A3D3C6') + pine(1320, 366, 1) + pine(1364, 364, .76) + pine(786, 396, .8)
     g += hill([(-40, 456), (300, 420), (640, 438), (960, 430), (1220, 418), (1480, 410)], '#57B5A3')
-    k = [(x, 506 + (y - 506) * .3) for x, y in knot_points(890, 506, 236, turns=5.4, seed=5, mess=.5)]
-    lx, ly = k[-1]
-    k = [(q[0] + 0, q[1]) for q in k] + curve([(lx, ly), (1290, 516), (1370, 500), (1460, 516)], 10)[1:]
-    g += hill([(-40, 476), (300, 452), (700, 458), (1100, 446), (1480, 452)], '#2C9A89') + stroke(smooth(k), PATH, 13)
+    g += hill([(-40, 476), (300, 452), (700, 458), (1100, 446), (1480, 452)], '#2C9A89') + road([(640, 640, 210), (760, 570, 96), (860, 532, 52), (918, 516, 36)], PATH) + shape('M838 508C838 470 944 452 1076 452S1314 470 1314 508 1208 566 1076 566 838 546 838 508ZM908 503C908 526 984 540 1076 540S1244 526 1244 503 1168 474 1076 474 908 480 908 503Z', PATH, 'fill-rule="evenodd"')
     g += ellipse(1076, 508, 34, 7, '#1F7C70') + rect(1066, 136, 20, 372, LAGOON) + rect(1078, 136, 8, 372, '#0A4A52')
     g += group(shape('M-150-26H96L128 0 96 26H-150Z', SUN), 1106, 186, 1, -4) + group(shape('M150-26H-96L-128 0-96 26H150Z', '#fff'), 1040, 254, 1, 3) + group(shape('M-130-24H92L122 0 92 24H-130Z', LOTUS), 1110, 322, 1, 5)
     for x, y, w, r, c in ((1090, 187, 120, -4, INK), (1050, 253, 130, 3, INK), (1092, 320, 104, 5, '#fff')):
@@ -282,13 +265,9 @@ def lost():
     return g
 
 def write(folder):
-    import os
+    import os, scenes            # noqa: F401  (the smaller drawings add themselves to the list)
     os.makedirs(folder, exist_ok=True)
-    for name, (title, background, fn) in ART.items():
+    for name, (title, background, fn, size, window) in ART.items():
         with open(os.path.join(folder, name + '.svg'), 'w') as out:
-            out.write(picture(fn(), title, background))
+            out.write(picture(fn(), title, background, *size, window=window))
     return len(ART)
-
-if __name__ == '__main__':
-    import sys
-    print(write(sys.argv[1] if len(sys.argv) > 1 else 'out'), 'drawings')

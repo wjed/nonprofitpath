@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Copies Gilda's own words out of her current WordPress site and into content/.
 
-    python3 tools/import_posts.py      saves the nine posts and the two legal pages
+    python3 tools/import_posts.py      saves the posts, the legal pages, and what clients said
     python3 build.py                   puts them into the finished pages
 
-Until this is run, those pages ask her WordPress for the text each time someone
-opens them. Run it once before the old site is switched off. It only reads from
-her site, and nothing needs installing.
+Until this is run, the site asks her WordPress for these words each time someone
+opens a page that uses them. Run it once before the old site is switched off. It
+only reads from her site, and nothing needs installing.
 """
-import html, json, os, re, sys, urllib.request
+import html, json, os, re, sys, urllib.parse, urllib.request
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -158,13 +158,125 @@ def tidy(source, title, legal, site):
             joined[i] = box
     return joined
 
+# ------------------------------------------------------------------ what clients said, laid out the same way as speak() in src/site.js
+
+def has(node, name):
+    return name in node.attrs.get('class', '').split()
+
+def find(node, name):
+    return next((n for n in node.walk() if has(n, name)), None)
+
+def testimonial(page, name):
+    """The box on the page that holds this person's words, photo and name."""
+    boxes = [n for n in page.walk() if has(n, 'elementor-widget-testimonial')] or [n for n in page.walk() if has(n, 'elementor-testimonial-wrapper')]
+    for box in boxes:
+        who = find(box, 'elementor-testimonial-name')
+        if who and same(who.text()) == same(name):
+            return box
+
+def paragraphs(node):
+    out = ['']
+    def go(n):
+        for k in n.kids:
+            if isinstance(k, str):
+                out[-1] += k
+            elif k.tag in ('br', 'div') or k.tag in BLOCK:
+                out.append('')
+                go(k)
+                out.append('')
+            else:
+                go(k)
+    go(node)
+    return [bare(t) for t in out if bare(t)]
+
+def count(text):
+    return len(text.split(' '))
+
+def split(paras):
+    """A long quote shows its opening, and the rest on request."""
+    if count(' '.join(paras)) <= 80:
+        return paras, []
+    first, rest, n = [], list(paras), 0
+    while rest and n < 38:
+        p = rest.pop(0)
+        if n + count(p) <= 64:
+            first.append(p)
+            n += count(p)
+            continue
+        parts, a = re.findall(r'[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$', p) or [p], ''
+        while parts and count((a + parts[0]).strip()) + n <= 62:
+            a += parts.pop(0)
+        first.append((a or parts.pop(0)).strip())
+        n = 99
+        if parts:
+            rest.insert(0, ''.join(parts).strip())
+    return first, rest
+
+def spoken(box):
+    paras = paragraphs(find(box, 'elementor-testimonial-content') or Node('p'))
+    if not paras:
+        raise ValueError('no words found')
+    if paras[0][0] not in '“"':
+        paras[0] = '“' + paras[0]
+        paras[-1] += '”'
+    first, rest = split(paras)
+    p = lambda t: f'<p>{html.escape(t, quote=False)}</p>'
+    return ''.join(map(p, first)) + (f'<details><summary>Read the rest</summary>{"".join(map(p, rest))}</details>' if rest else '')
+
+def photo(box):
+    """The address of the smallest copy of the photo that is still sharp."""
+    img = next((n for n in (find(box, 'elementor-testimonial-image') or Node('p')).walk() if n.tag == 'img'), None)
+    if not img:
+        return None
+    sizes = [x.split() for x in img.attrs.get('srcset', '').split(',') if len(x.split()) == 2]
+    sizes = sorted((int(re.sub(r'\D', '', w) or 0), link) for link, w in sizes)
+    return next((link for w, link in sizes if w >= 180), img.attrs.get('src'))
+
+def read_clients(source, site):
+    """Saves every testimonial the site shows, the photos, and the PayPal link her current clients use."""
+    people, pages, saved, missed = load('voices.json'), {}, {}, 0
+    for v in people:
+        try:
+            if v['from'] not in pages:
+                reader = Reader()
+                reader.feed(fetch(source, 'pages', v['from']))
+                pages[v['from']] = reader.root
+            box = testimonial(pages[v['from']], v['name'])
+            if not box:
+                raise ValueError(f'not on the {v["from"]} page')
+            mine, link = {'html': spoken(box)}, photo(box)
+            if link:
+                kind = os.path.splitext(urllib.parse.urlparse(link).path)[1].lower() or '.jpg'
+                where = os.path.join(ROOT, 'content', 'clients')
+                os.makedirs(where, exist_ok=True)
+                with open(os.path.join(where, v['id'] + kind), 'wb') as fh:
+                    fh.write(get(link.replace(site, source, 1)))
+                mine['photo'] = v['id'] + kind
+            saved[v['id']] = mine
+            print(f'  saved   {v["name"]}\'s words' + (' and photo' if link else ''))
+        except Exception as problem:
+            missed += 1
+            print(f'  missed  {v["name"]}: {problem}')
+    pay = [n.attrs['href'] for p in pages.values() for n in p.walk() if n.tag == 'a' and n.attrs.get('href', '').startswith('https://www.paypal.com/')]
+    if pay:
+        saved['pay'] = pay[0]
+        print('  saved   the PayPal link')
+    if saved:
+        os.makedirs(os.path.join(ROOT, 'content'), exist_ok=True)
+        with open(os.path.join(ROOT, 'content', 'voices.json'), 'w', encoding='utf-8') as fh:
+            json.dump(saved, fh, ensure_ascii=False, indent=1)
+            fh.write('\n')
+    return len(people), missed
+
 # ------------------------------------------------------------------ fetch and save
 
-def fetch(site, kind, slug):
-    url = f'{site}/wp-json/wp/v2/{kind}?slug={slug}&_fields=content'
-    ask = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (The Non-Profit Path, moving to a new site)', 'Accept': 'application/json'})
+def get(url):
+    ask = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (The Non-Profit Path, moving to a new site)'})
     with urllib.request.urlopen(ask, timeout=30) as reply:
-        found = json.load(reply)
+        return reply.read()
+
+def fetch(site, kind, slug):
+    found = json.loads(get(f'{site}/wp-json/wp/v2/{kind}?slug={slug}&_fields=content'))
     if not found:
         raise ValueError('nothing at that address')
     return found[0]['content']['rendered']
@@ -190,7 +302,9 @@ def main():
             fh.write('\n'.join(html.escape(n, quote=False).strip() if isinstance(n, str) else n.html() for n in nodes) + '\n')
         count = len(' '.join(n if isinstance(n, str) else n.text() for n in nodes).split())
         print(f'  saved   content/{kind}/{slug}.html  ({count} words)')
-    print(f'{len(jobs) - failed} of {len(jobs)} saved. ' + ('Try again for the rest.' if failed else 'Now run: python3 build.py'))
+    people, missed = read_clients(source, site)
+    total, failed = len(jobs) + people, failed + missed
+    print(f'{total - failed} of {total} saved. ' + ('Try again for the rest.' if failed else 'Now run: python3 build.py'))
     sys.exit(1 if failed else 0)
 
 if __name__ == '__main__':

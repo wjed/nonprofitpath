@@ -115,6 +115,7 @@ def dog(x, y, s=1.0, coat='#F2D9A2', shadow='#D9B670', pose='lying', flip=False)
              + circle(49, -62, 3.2, INK) + circle(34, -65, 2, INK))
     return group(g, x, y) if s == 1 and not flip else f'<g transform="translate({f(x)} {f(y)}) scale({-s if flip else s} {s})">{g}</g>'
 
-def picture(inner, title, background, w=1440, h=560):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{title}">'
+def picture(inner, title, background, w=1440, h=560, window=None):
+    x, y, vw, vh = window or (0, 0, w, h)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw}" height="{vh}" viewBox="{x} {y} {vw} {vh}" role="img" aria-label="{title}">'
             f'<rect width="{w}" height="{h}" fill="{background}"/>{inner}</svg>\n')

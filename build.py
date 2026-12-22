@@ -5,12 +5,14 @@
     python3 build.py --one FILE      also writes the whole site as one HTML file you can double-click
     python3 build.py --preview DIR   also writes a one-page version that uses the asset files beside it
 """
-import base64, html, json, os, re, shutil, sys, urllib.parse
+import base64, html, json, math, os, re, shutil, sys, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC, OUT = os.path.join(HERE, 'src'), HERE          # GitHub Pages serves the top of the repo
 sys.path.insert(0, os.path.join(SRC, 'drawings'))
 import art, landscape            # noqa: E402  (the drawings are Python too)
+from kit import curve, f as num   # noqa: E402
+from lines import smooth          # noqa: E402
 
 def read(*path):
     with open(os.path.join(SRC, *path), encoding='utf-8') as fh:
@@ -25,6 +27,7 @@ SITE = json.loads(read('site.json'))
 POSTS = json.loads(read('posts.json'))
 RESETS = json.loads(read('resets.json'))
 GEMS = json.loads(read('gems.json'))
+VOICES = {v['id']: v for v in json.loads(read('voices.json'))}
 BY_SLUG = {p['slug']: p for p in POSTS}
 plain = lambda s: re.sub(r'<[^>]+>', '', s)
 
@@ -44,8 +47,20 @@ GEM = ('<svg viewBox="0 0 360 270" aria-hidden="true"><path d="M78 8H282L352 92 
        '<path d="M78 8H180L112 92ZM282 8H180L248 92Z" fill="#D9F4EF"/><path d="M180 8L248 92H112Z" fill="#fff"/><path d="M8 92H112L180 262Z" fill="#2C9A89"/>'
        '<path d="M352 92H248L180 262Z" fill="#3FAE9B"/><path d="M112 92H248L180 262Z" fill="#7FD3C1"/><circle cx="180" cy="124" r="46" fill="#C4286A"/><path d="M166 100L208 124 166 148Z" fill="#fff"/></svg>')
 
-KNOT = ('<svg viewBox="0 0 560 130" aria-hidden="true"><path class="loose"/></svg>\n'
-        '<div class="act"><button class="btn go" type="button">Start a 15-minute timer</button><span class="left" role="timer" aria-live="off"></span></div>')
+def climb():
+    """The 15-minute timer: a walk up a hill to a flag, with a post at 5 and at 10 minutes."""
+    line = curve([(16, 104), (110, 98), (206, 74), (300, 70), (400, 52), (516, 34)], 20)
+    steps = [math.dist(a, b) for a, b in zip(line, line[1:])]
+    def at(share):
+        left = share * sum(steps)
+        for (a, b), d in zip(zip(line, line[1:]), steps):
+            if left <= d:
+                return a[0] + (b[0] - a[0]) * left / d, a[1] + (b[1] - a[1]) * left / d
+            left -= d
+    posts = ''.join(f'<path class="stake" d="M{num(x)} {num(y - 17)}V{num(y - 40)}"/><text x="{num(x)}" y="{num(y + 38)}">{n} min</text>' for n, (x, y) in ((5, at(1 / 3)), (10, at(2 / 3))))
+    return (f'<svg class="climb" viewBox="0 -10 560 140" aria-hidden="true"><path class="way" d="{smooth(line)}"/>{posts}<path class="stake" d="M524 32V-6"/><path class="flag" d="M526-6C535-11 543 0 553-5V13C543 18 535 7 526 12Z"/>'
+            f'<path class="walked" d="{smooth(line)}"/><circle class="me" cx="16" cy="104" r="11"/></svg>\n'
+            '<div class="act"><button class="btn go" type="button">Start a 15-minute timer</button><span class="left" role="timer" aria-live="off"></span></div>')
 
 STRIP = ('<aside class="strip" aria-label="About this preview"><p>Design concept. The forms don’t send yet. '
          '<a href="https://nonprofitpath.com/">Compare it with the current site</a></p></aside>\n')
@@ -77,7 +92,8 @@ def when(date):
 
 def card(slug):
     p = BY_SLUG[slug]
-    return (f'<a class="card" href="/{slug}/"><img src="/assets/art/{slug}.svg" alt="" width="1440" height="560" loading="lazy">'
+    crop = f' style="--crop:{p["crop"]}"' if p.get('crop') else ''   # what a small square crop should centre on
+    return (f'<a class="card" href="/{slug}/"><img src="/assets/art/{slug}.svg" alt="" width="1440" height="560" loading="lazy"{crop}>'
             f'<b>{p["title"]}</b><span>{p["line"]}</span><small>{p["minutes"]}-minute read</small></a>')
 
 def cards(slugs):
@@ -108,6 +124,32 @@ def words(kind, slug, title):
     return (f'<div data-kind="{kind}" data-slug="{slug}" data-title="{html.escape(plain(title), quote=True)}"><p class="wait">Loading the full {what}…</p>'
             f'<div class="away" hidden><p>The full {what} is on Gilda’s current site.</p><a class="btn" href="{where}">Read the full {what}</a></div></div>')
 
+def saved_voices():
+    path = os.path.join(HERE, 'content', 'voices.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)
+
+def voices(ids):
+    """What clients said. Saved words go straight in, otherwise the page asks Gilda's current site for them and shows a short summary until they arrive."""
+    out, saved = [], saved_voices()
+    for i in ids.split(','):
+        v, mine = VOICES[i], saved.get(i)
+        role = v['role'] and f'{v["role"]}'
+        live = '' if mine else f' data-voice="{html.escape(v["name"], quote=True)}" data-from="{v["from"]}"'
+        face = f'<img src="/assets/img/clients/{mine["photo"]}" alt="" width="150" height="150" loading="lazy">' if mine and mine.get('photo') else ''
+        words = mine['html'] if mine else f'<p>{v["gist"]}</p>'
+        out.append(f'<figure class="voice"{live}><blockquote>{words}</blockquote><figcaption>{face}<span><b>{v["name"]}</b>{role}</span></figcaption></figure>')
+    return '\n'.join(out)
+
+def face(i):
+    """Just the name and photo of one client."""
+    v, mine = VOICES[i], saved_voices().get(i)
+    live = '' if mine else f' data-face="{html.escape(v["name"], quote=True)}" data-from="{v["from"]}"'
+    photo = f'<img src="/assets/img/clients/{mine["photo"]}" alt="" width="150" height="150" loading="lazy">' if mine and mine.get('photo') else ''
+    return f'<figcaption{live}>{photo}<span><b>{v["name"]}</b>{v["role"]}</span></figcaption>'
+
 def post_page(p):
     i = POSTS.index(p)
     nearby = [q['slug'] for q in POSTS if q['group'] == p['group'] and q is not p]
@@ -118,7 +160,6 @@ def post_page(p):
     body = f'''<article>
 {top}
 <div class="w read">
-<div class="trail" aria-hidden="true"><svg><path class="ahead"/><path/><circle r="0"/></svg></div>
 <div class="prose">
 <p class="short">{p["short"]}</p>
 {words("posts", p["slug"], p["title"])}
@@ -126,7 +167,7 @@ def post_page(p):
 <aside class="side" aria-label="Something to try">
 <div class="timer try"><h2>Try this today</h2>
 <p class="do">{p["step"]}</p>
-{KNOT}
+{climb()}
 </div>
 </aside>
 </div>
@@ -148,8 +189,11 @@ def expand(text):
         text = text.replace('{{site.%s}}' % k, str(v))
     for k, v in landscape.PATHS.items():
         text = text.replace('{{%s}}' % k, v)
-    text = text.replace('{{gem}}', GEM).replace('{{knot}}', KNOT)
-    macros = {'cards': cards, 'header': header, 'hundred': hundred, 'text': lambda a: words(*a.split('|')[0].split('/'), title=a.split('|')[1])}
+    pay = saved_voices().get('pay')
+    if pay:
+        text = text.replace('<div id="pay" hidden>', '<div>').replace('<a class="plain">Pay with PayPal</a>', f'<a class="plain" href="{html.escape(pay, quote=True)}">Pay with PayPal</a>')
+    text = text.replace('{{gem}}', GEM).replace('{{timer}}', climb())
+    macros = {'voices': voices, 'face': face, 'cards': cards, 'header': header, 'hundred': hundred, 'text': lambda a: words(*a.split('|')[0].split('/'), title=a.split('|')[1])}
     for name, fn in macros.items():
         text = re.sub(r'\{\{%s:(.*?)\}\}' % name, lambda m: fn(m[1]), text, flags=re.S)
     days = ''.join(f'<a class="btn lite" href="#{at}">{label}</a>' for at, label in DAYS.values())
@@ -232,6 +276,8 @@ def build():
     pages = load_pages()
     clear()
     shutil.copytree(os.path.join(SRC, 'assets'), os.path.join(OUT, 'assets'))
+    if os.path.isdir(os.path.join(HERE, 'content', 'clients')):
+        shutil.copytree(os.path.join(HERE, 'content', 'clients'), os.path.join(OUT, 'assets', 'img', 'clients'))
     art.write(os.path.join(OUT, 'assets', 'art'))
     for name in ('site.css', 'site.js'):
         shutil.copy(os.path.join(SRC, name), os.path.join(OUT, 'assets', name))

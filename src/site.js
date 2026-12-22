@@ -35,40 +35,27 @@ if (views.length) {
   go(true);
 }
 
-/* ---- the knot: tangled at 0, a straight line at 1 ---- */
-const N = 360, ease = p => {
-  const v = Array.from({ length: N + 1 }, (_, n) => { const t = n / N; let i = 1; while (i < p.length - 1 && t > p[i][0]) i++; const [a, x] = p[i - 1], [b, y] = p[i]; return x + (y - x) * (t - a) / (b - a); });
-  return v.map((_, i) => { const k = Math.min(10, i, N - i); let s = 0; for (let j = i - k; j <= i + k; j++) s += v[j]; return s / (2 * k + 1); });
-};
-const X = ease([[0, 70], [.5, 140], [.8, 360], [1, 552]]), A = ease([[0, 0], [.5, 7.2], [.8, 11.2], [1, 12.1]]),
-  RX = ease([[0, 58], [.5, 42], [.74, 25], [.82, 17], [.86, 0], [1, 0]]), RY = ease([[0, 50], [.5, 40], [.8, 19], [.88, 9], [1, 3]]);
-const wob = (t, q) => (Math.sin(t + q) + .5 * Math.sin(2 * t + q * 1.7) + .33 * Math.sin(3 * t + q * .6)) / 1.83, n1 = v => v.toFixed(1);
-const line = q => { let d = `M${n1(q[0][0])} ${n1(q[0][1])}`; for (let i = 1; i < q.length - 1; i++) { const [x, y] = q[i], [a, b] = q[i + 1]; d += `Q${n1(x)} ${n1(y)} ${n1((x + a) / 2)} ${n1((y + b) / 2)}`; } return d; };
-const knotted = p => {
-  const g = 1 - p;
-  return X.map((x, i) => {
-    const t = i / N; let k = Math.max(0, 1 - t / .56); k *= k * (3 - 2 * k);
-    const th = 2 * Math.PI * A[i] + 2.4, ph = 4 * k * Math.sin(t * 9 + 12), w = g * (1 + .3 * k * wob(t * 31, 3)), u = RX[i] * w * Math.cos(th), v = RY[i] * w * (1 - .28 * k) * Math.sin(th);
-    return [x * g + (8 + 544 * t) * p + u * Math.cos(ph) - v * Math.sin(ph) + 30 * k * g * wob(t * 26, 1), 66 + u * Math.sin(ph) + v * Math.cos(ph) + 18 * k * g * wob(t * 23, 5)];
-  });
-};
-
-/* ---- 15-minute timers: the knot comes loose as the time passes ---- */
+/* ---- 15-minute timers: a walk up the hill, with a post at 5 and 10 minutes and a flag at 15 ---- */
 const FULL = 15 * 60e3, IDLE = 'Start a 15-minute timer';
 $$('.timer').forEach(box => {
-  const loose = $('.loose', box), btn = $('.go', box), left = $('.left', box); let end = 0, tick = 0;
+  const way = $('.walked', box), me = $('.me', box), btn = $('.go', box), left = $('.left', box); let end = 0, tick = 0;
+  const walk = p => {                                  // p runs from 0 at the bottom to 1 at the flag
+    const len = way.getTotalLength(), at = way.getPointAtLength(len * p);
+    way.style.strokeDasharray = `${len * p} ${len + 20}`; way.style.opacity = p ? 1 : 0;
+    me.setAttribute('cx', at.x); me.setAttribute('cy', at.y);
+  };
   const step = () => {
     const ms = Math.max(0, end - Date.now()), s = Math.ceil(ms / 1000);
     left.setAttribute('aria-live', s <= 1 ? 'polite' : 'off');
-    loose.setAttribute('d', line(knotted(1 - ms / FULL)));
+    walk(1 - ms / FULL);
     left.textContent = ms ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Time’s up. Nice work.';
     if (!ms) { clearInterval(tick); tick = 0; btn.textContent = 'Go again'; }
   };
   btn.onclick = () => {
-    if (tick) { clearInterval(tick); tick = 0; left.textContent = ''; loose.setAttribute('d', line(knotted(0))); btn.textContent = IDLE; return; }
+    if (tick) { clearInterval(tick); tick = 0; left.textContent = ''; walk(0); btn.textContent = IDLE; return; }
     end = Date.now() + FULL; tick = setInterval(step, 1000); btn.textContent = 'Stop the timer'; step();
   };
-  loose.setAttribute('d', line(knotted(0)));
+  way.style.opacity = 0;
 });
 
 /* ---- home: pick what's weighing on you ---- */
@@ -180,20 +167,53 @@ const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecti
 $$('[data-kind]').forEach(b => seen.observe(b));
 $$('.prose [data-saved]').forEach(contents);
 
-/* ---- posts: a trail down the margin that shows how far you've read ---- */
-$$('.trail').forEach(t => {
-  const svg = $('svg', t), [ahead, done] = $$('path', svg), end = $('circle', svg); let len = 0;
-  const draw = () => {
-    const h = t.clientHeight; if (!h || getComputedStyle(t).display === 'none') return;
-    const k = knotted(0).slice(0, 300).map(([x, y]) => [48 + (y - 66) * .62, 40 + (x - 60) * .46]), [lx, ly] = k[k.length - 1];
-    for (let y = ly + 24; y < h - 34; y += 24) { const g = Math.min(1, (y - ly) / 200); k.push([lx + (48 - lx) * g + 15 * g * Math.sin((y - ly) / 92), y]); }
-    const d = line(k); ahead.setAttribute('d', d); done.setAttribute('d', d);
-    end.setAttribute('cx', k[k.length - 1][0]); end.setAttribute('cy', h - 24); end.setAttribute('r', 15);
-    len = done.getTotalLength(); done.style.strokeDasharray = len; move();
-  };
-  const move = () => { if (!len) return; const r = t.getBoundingClientRect(), p = calm ? 1 : Math.min(1, Math.max(0, (innerHeight * .62 - r.top) / r.height)); done.style.strokeDashoffset = len * (1 - p); };
-  new ResizeObserver(draw).observe(t); addEventListener('scroll', move, { passive: true });
-});
+/* ---- clients: their own words and photos come from Gilda's current site too ---- */
+const sheets = {};
+const sheet = slug => sheets[slug] ||= fetch(`${WP}/wp-json/wp/v2/pages?slug=${slug}&_fields=content`).then(r => r.ok ? r.json() : Promise.reject()).then(([p]) => new DOMParser().parseFromString(p.content.rendered, 'text/html'));
+const quoteOf = (doc, name) => { const n = $$('.elementor-testimonial-name', doc).find(e => same(e.textContent) === same(name)); return n && n.closest('.elementor-widget-testimonial,.elementor-testimonial-wrapper'); };
+const smallest = img => {                              // the photos are huge, so take the smallest copy that is still sharp
+  const all = (img.getAttribute('srcset') || '').split(',').map(x => x.trim().split(/\s+/)).filter(x => parseInt(x[1]) >= 180).sort((a, b) => parseInt(a[1]) - parseInt(b[1]));
+  return all.length ? all[0][0] : img.getAttribute('src');
+};
+const addFace = (box, to) => {
+  const img = $('.elementor-testimonial-image img', box); if (!img || !/^https:/.test(img.getAttribute('src'))) return;
+  const f = new Image(150, 150); f.alt = ''; f.onload = () => to.prepend(f); f.src = smallest(img);
+};
+const paragraphs = box => {                            // plain paragraphs, however the text was typed
+  const out = ['']; const read = n => { if (n.nodeType === 3) out[out.length - 1] += n.data; else if (/^(BR|DIV)$/.test(n.nodeName) || BLOCK[n.nodeName]) { out.push(''); n.childNodes.forEach(read); out.push(''); } else n.childNodes.forEach(read); };
+  box.childNodes.forEach(read); return out.map(bare).filter(Boolean);
+};
+const count = t => t.split(' ').length;
+const split = paras => {                               // a long quote shows its opening, and the rest on request
+  if (count(paras.join(' ')) <= 80) return [paras, []];
+  const first = [], rest = [...paras]; let n = 0;
+  while (rest.length && n < 38) {
+    const p = rest.shift();
+    if (n + count(p) <= 64) { first.push(p); n += count(p); continue; }
+    const parts = p.match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g) || [p]; let a = '';
+    while (parts.length && count((a + parts[0]).trim()) + n <= 62) a += parts.shift();
+    if (!a) a = parts.shift();
+    first.push(a.trim()); n = 99; if (parts.length) rest.unshift(parts.join('').trim());
+  }
+  return [first, rest];
+};
+const speak = (box, to) => {
+  const paras = paragraphs($('.elementor-testimonial-content', box)); if (!paras.length) return;
+  if (!/^[“"]/.test(paras[0])) { paras[0] = '“' + paras[0]; paras[paras.length - 1] += '”'; }
+  const [first, rest] = split(paras), p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
+  to.replaceChildren(...first.map(p));
+  if (rest.length) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = 'Read the rest'; d.append(s, ...rest.map(p)); to.append(d); }
+};
+const listen = async el => {
+  try {
+    const box = quoteOf(await sheet(el.dataset.from), el.dataset.voice || el.dataset.face); if (!box) return;
+    if (el.dataset.voice) speak(box, $('blockquote', el));
+    addFace(box, el.dataset.voice ? $('figcaption', el) : el);
+  } catch {}                                           // the short summary stays
+};
+const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); listen(e.target); } }), { rootMargin: '900px' });
+$$('[data-voice],[data-face]').forEach(e => near.observe(e));
+if ($('#pay')) sheet('personal-development-coaching').then(doc => { const a = $('a[href^="https://www.paypal.com/"]', doc); if (a) { $('#pay a').href = a.getAttribute('href'); $('#pay').hidden = false; } }).catch(() => {});
 
 /* ---- forms ---- */
 const sent = { guide: 'your guide would be on its way to your inbox.', tools: 'your guides would be on their way to your inbox.', tips: 'the tips would be on their way to your inbox.', say: 'this would land in Gilda’s inbox. To reach her today, write to gilda@nonprofitpath.com.' };
